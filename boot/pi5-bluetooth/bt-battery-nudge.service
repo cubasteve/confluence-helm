@@ -1,0 +1,10 @@
+[Unit]
+Description=Get the battery monitor connected at boot (pause the hotspot briefly if needed)
+After=signalk.service NetworkManager.service bluetooth.service
+
+[Service]
+Type=exec
+ExecStart=/usr/local/sbin/bt-battery-nudge
+
+[Install]
+WantedBy=multi-user.target

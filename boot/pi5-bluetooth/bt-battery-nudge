@@ -1,0 +1,25 @@
+#!/bin/sh
+# Pi 5: at boot the BT Sensors plugin can end up stuck (adapter power-cycled
+# after Signal K starts), and with the boat hotspot on the built-in radio most
+# Bluetooth LE connects fail (0x3e). A link that gets through holds.
+# What works by hand: restart Signal K, let the plugin start retrying, then
+# pause the hotspot for 15 s. Do that, only while the battery is not connected.
+B=E2:E7:79:99:53:58
+connected() { bluetoothctl info "$B" 2>/dev/null | grep -q "Connected: yes"; }
+hotspot() { nmcli -t -f UUID,DEVICE con show --active | awk -F: '$2=="wlan0"{print $1}'; }
+i=0; until systemctl is-active -q signalk || [ $i -ge 60 ]; do i=$((i+1)); sleep 5; done
+sleep 90
+for try in 1 2 3; do
+  if connected; then echo "battery connected"; exit 0; fi
+  echo "battery not connected; restarting Signal K (try $try of 3)"
+  systemctl restart signalk; sleep 30
+  if connected; then echo "battery connected"; exit 0; fi
+  H=$(hotspot)
+  if [ -n "$H" ]; then
+    echo "pausing the hotspot for 15 s"
+    nmcli con down "$H" >/dev/null; sleep 15
+    nmcli con up "$H" >/dev/null || { sleep 5; nmcli con up "$H" >/dev/null; }
+  fi
+  sleep 30
+done
+if connected; then echo "battery connected"; else echo "battery still not connected after 3 tries"; fi

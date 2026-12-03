@@ -1,0 +1,12 @@
+#!/bin/sh
+# NetworkManager dispatcher hook: keep Wi-Fi power saving OFF on the Pi's
+# built-in radio (brcmfmac). Wi-Fi and Bluetooth share that chip; with power
+# saving on, Bluetooth LE connects to the house battery fail (HCI 0x3e) and
+# the Energy app loses it. Runs every time an interface comes up.
+IF="$1"; ACTION="$2"
+case "$ACTION" in up|pre-up|connectivity-change) ;; *) exit 0 ;; esac
+[ -n "$IF" ] || exit 0
+DRV=$(basename "$(readlink -f /sys/class/net/$IF/device/driver 2>/dev/null)")
+[ "$DRV" = "brcmfmac" ] || exit 0
+/usr/sbin/iw dev "$IF" set power_save off 2>/dev/null
+exit 0
